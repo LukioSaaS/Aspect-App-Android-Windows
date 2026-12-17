@@ -4,6 +4,7 @@
 - tela cheia imersiva e tela sempre ligada
 - versionCode sobe a cada build (para instalar por cima)
 """
+import json
 import os
 import re
 import shutil
@@ -14,7 +15,7 @@ GRADLE = "android/app/build.gradle"
 
 # ---------- AndroidManifest ----------
 m = open(MANIFEST, encoding="utf-8").read()
-PKG = "app.aspect.player"
+PKG = json.load(open("capacitor.config.json", encoding="utf-8"))["appId"]
 if "OPTIONS_PROVIDER_CLASS_NAME" not in m:
     m = m.replace(
         "</application>",
