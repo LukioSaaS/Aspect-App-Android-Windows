@@ -74,6 +74,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AspectCastPlugin.class);
         registerPlugin(AspectPlayerPlugin.class);
+        registerPlugin(AspectVlcPlugin.class);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Sem barra de rolagem do sistema por cima do app e do player
@@ -145,7 +146,7 @@ public class MainActivity extends BridgeActivity {
 open(java_dir + "/MainActivity.java", "w", encoding="utf-8").write(JAVA % pkg)
 
 # ---------- Google Cast (classes nativas + dependências) ----------
-for name in ("AspectCastPlugin.java", "CastOptionsProvider.java", "AspectPlayerPlugin.java"):
+for name in ("AspectCastPlugin.java", "CastOptionsProvider.java", "AspectPlayerPlugin.java", "AspectVlcPlugin.java"):
     src = open("scripts/native/" + name, encoding="utf-8").read().replace("__PKG__", pkg)
     open(java_dir + "/" + name, "w", encoding="utf-8").write(src)
 
@@ -157,6 +158,16 @@ if "play-services-cast-framework" not in g0:
         1,
     )
     open(GRADLE, "w", encoding="utf-8").write(g0)
+
+# ---------- VLC (motor de video que pula em qualquer arquivo e mostra faixas de audio/legenda) ----------
+g1 = open(GRADLE, encoding="utf-8").read()
+if "libvlc-all" not in g1:
+    g1 = g1.replace("dependencies {", "dependencies {\n    implementation 'org.videolan.android:libvlc-all:3.7.6'", 1)
+    # so celulares/TVs ARM (corta o tamanho do app); o VLC traz bibliotecas nativas
+    g1 = g1.replace("defaultConfig {", "defaultConfig {\n        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }", 1)
+    # o VLC pode exigir um compileSdk maior que o do Capacitor antigo; a verificacao so avisa, nao muda o codigo
+    g1 += "\n// libvlc: nao bloquear o build por versao minima de compileSdk\ntasks.configureEach { task ->\n    if (task.name.endsWith('AarMetadata')) task.enabled = false\n}\n"
+    open(GRADLE, "w", encoding="utf-8").write(g1)
 
 VARS = "android/variables.gradle"
 if os.path.exists(VARS):

@@ -44,3 +44,8 @@ Na TV o app abre por padrão no estilo Clássico e com animações reduzidas. D�
 
 ## Play Store
 O passo a passo para publicar na Google Play (celular e Android TV) está no arquivo `PLAY-STORE.md`.
+
+## Player do Android (VLC)
+Filmes e séries tocam, por padrão, no motor do VLC (`scripts/native/AspectVlcPlugin.java`): ele pula em qualquer arquivo, inclusive MKV sem índice, e mostra as faixas de áudio e de legenda. A TV ao vivo continua no ExoPlayer. Em Configurações, "Motor do player do Android" troca entre VLC e ExoPlayer, e "Player do Android" liga ou desliga o player nativo.
+O VLC deixa o app maior (só celulares e TVs ARM; emulador x86 usa o outro modo automaticamente). Os dois workflows (APK e Play Store) já incluem o VLC.
+

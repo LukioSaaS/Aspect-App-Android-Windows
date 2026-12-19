@@ -655,6 +655,8 @@ html[data-input="key"] .opt:focus small, html[data-layout="tv"] .opt:focus small
 .pp-c h3 { font-size: 1.3rem; margin: 0 0 .6rem; }
 .pp-c p { color: var(--fg-2); font-size: 1.1rem; line-height: 1.5; }
 .pp-s { position: absolute; right: 5%; bottom: 8%; font-size: 1.2rem; color: var(--fg-3); }
+.pl-dbg { position: absolute; left: .8rem; top: .8rem; z-index: 20; max-width: 72%; padding: .5rem .7rem; background: rgba(0, 0, 0, .78); color: #9fe9a0; font: .72rem/1.35 monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; border-radius: .3rem; }
+.pl.mini .pl-dbg { display: none; }
 .pl.mini { right: auto; bottom: auto; z-index: 30; border-radius: var(--r); box-shadow: 0 .8rem 2.2rem rgba(0, 0, 0, .55); cursor: pointer; }
 .pl.mini .pl-ui, .pl.mini .pl-panel, .pl.mini .pl-next, .pl.mini .pl-pause, .pl.mini .pl-osd, .pl.mini .pl-subs { display: none !important; }
 .pl.mini .pl-cover { font-size: .7rem; padding: .6rem; }
@@ -1820,7 +1822,9 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
     // cartao expandido ao passar o mouse
     motion: "auto",
     tvStyle: "classico",
-    nativePlayer: "mkv",
+    nativePlayer: "all",
+    playerDebug: false,
+    nativeEngine: "vlc",
     nativeLive: "on",
     // auto | full | reduced
     clock24: true,
@@ -7174,20 +7178,51 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
     });
   }
   // ---------- player nativo (ExoPlayer, só no app Android): faixas de áudio e legendas de MKV ----------
+  function exoPick(live) {
+    const pl = isNativeApp() && window.Capacitor.Plugins || null;
+    if (!pl) return { ep: null, key: "" };
+    if (!live && pl.AspectVlc && Store.s.nativeEngine !== "exo") return { ep: pl.AspectVlc, key: "v" };
+    return pl.AspectPlayer ? { ep: pl.AspectPlayer, key: "e" } : { ep: null, key: "" };
+  }
   function exoPlugin() {
-    return isNativeApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.AspectPlayer || null;
+    return exoPick(!!(st.exo && st.exo.live)).ep;
   }
   function exoOn() {
     return !!(st.exo && st.exo.on);
   }
-  var exoBound = false;
-  function exoBind(ep) {
-    if (exoBound) return;
-    exoBound = true;
+  // painel "Detalhes tecnicos" (Configuracoes): mostra o que o player nativo esta fazendo
+  function dbgPush(line) {
+    if (!Store.s.playerDebug) return;
+    const l = st.dbg || (st.dbg = []);
+    l.push(new Date().toTimeString().slice(3, 8) + " " + line);
+    if (l.length > 9) l.shift();
+    dbgPaint();
+  }
+  function dbgPaint() {
+    if (!P || !P.root) return;
+    let d = P.root.querySelector(".pl-dbg");
+    if (!Store.s.playerDebug || !exoOn()) {
+      if (d) d.remove();
+      return;
+    }
+    if (!d) {
+      d = el("div", "pl-dbg");
+      P.root.appendChild(d);
+    }
+    const x = st.exo;
+    d.textContent = "player nativo | pos " + (x.t || 0).toFixed(1) + "s / dur " + (x.d || 0).toFixed(1) + "s | seekable=" + x.seekable + " | duracao do app " + (duration() || 0).toFixed(0) + "s\n" + (st.dbg || []).join("\n");
+  }
+  var exoBound = {};
+  function exoBind(ep, key) {
+    if (exoBound[key]) return;
+    exoBound[key] = true;
     ep.addListener("exoState", exoOnState);
     ep.addListener("exoTracks", exoOnTracks);
     ep.addListener("exoCue", (e) => {
       if (exoOn()) st.exo.cue = e && e.text || "";
+    });
+    ep.addListener("exoDebug", (e) => {
+      if (exoOn() && e && e.msg) dbgPush(e.msg);
     });
     ep.addListener("exoError", (e) => {
       if (!exoOn()) return;
@@ -7196,9 +7231,10 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
     });
   }
   function loadExo(at, token) {
-    const ep = exoPlugin();
+    const pk = exoPick(!!at.live), ep = pk.ep;
     if (!ep) throw new Error("Player nativo indisponível");
-    exoBind(ep);
+    exoBind(ep, pk.key);
+    st.dbg = [];
     st.exo = { on: true, t: st.startAt || 0, d: 0, paused: false, audio: [], text: [], cue: "", ready: false, live: !!at.live };
     document.documentElement.classList.add("exo-on");
     P.root.classList.add("exo");
@@ -7208,10 +7244,10 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
   }
   function exoRelease() {
     const was = exoOn();
+    const ep = exoPlugin();
     st.exo = null;
     document.documentElement.classList.remove("exo-on");
     if (P) P.root.classList.remove("exo");
-    const ep = exoPlugin();
     if (was && ep) ep.close().catch(() => {
     });
   }
@@ -7251,6 +7287,7 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
       else onEnded();
       return;
     }
+    if (Store.s.playerDebug) dbgPaint();
     onTime();
   }
   function exoOnTracks(e) {
@@ -7663,6 +7700,7 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
         return;
       }
       st.exo.t = t;
+      dbgPush("app pediu pulo para " + t.toFixed(1) + "s");
       exoPlugin().seek({ position: Math.floor(t * 1e3) });
       if (d) paintProgress(t, d);
       return;
@@ -10675,6 +10713,7 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
     subColor: [{ v: "white", label: "Branca" }, { v: "yellow", label: "Amarela" }, { v: "cyan", label: "Ciano" }],
     subBg: [{ v: "shadow", label: "Sombra" }, { v: "box", label: "Caixa escura" }, { v: "none", label: "Sem fundo" }],
     layout: [{ v: "auto", label: "Automático", desc: "Detecta TV, computador ou celular" }, { v: "tv", label: "TV", desc: "Interface grande para controle remoto" }, { v: "desk", label: "Computador / tablet" }, { v: "mob", label: "Celular" }],
+    nativeEngine: [{ v: "vlc", label: "VLC (recomendado)", desc: "Pula no vídeo em qualquer arquivo e mostra as faixas de áudio e as legendas" }, { v: "exo", label: "ExoPlayer", desc: "Player padrão do Android" }],
     nativeLive: [{ v: "on", label: "Ligado (recomendado)", desc: "Canais ao vivo mais fluidos, usando o decodificador do aparelho" }, { v: "off", label: "Desligado", desc: "Usa o player do navegador" }],
     nativePlayer: [{ v: "all", label: "Todos os vídeos (recomendado)", desc: "Usa o player do Android em todos os filmes e séries" }, { v: "mkv", label: "Só MKV e AVI", desc: "Mostra as faixas de áudio e as legendas desses arquivos" }, { v: "off", label: "Desligado", desc: "Usa só o player do navegador" }],
     tvStyle: [{ v: "novo", label: "Novo", desc: "Banner compacto com a capa à direita e duas linhas de títulos" }, { v: "classico", label: "Clássico", desc: "Banner grande e uma linha de títulos" }],
@@ -10749,6 +10788,8 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
         row({ type: "choice", set: "liveFormat", label: "Formato da TV ao vivo", desc: "Se um canal não abrir, o app tenta o outro formato sozinho" }),
         row({ type: "choice", set: "engine", label: "Motor do player" }),
         exoPlugin() ? row({ type: "choice", set: "nativePlayer", label: "Player do Android", desc: "Faixas de áudio e legendas dos arquivos MKV" }) : "",
+        isNativeApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.AspectVlc ? row({ type: "choice", set: "nativeEngine", label: "Motor do player do Android", desc: "VLC ou ExoPlayer (filmes e séries)" }) : "",
+        exoPlugin() ? row({ type: "toggle", set: "playerDebug", label: "Detalhes técnicos do player", desc: "Mostra um painel com informações do player para diagnosticar problemas" }) : "",
         exoPlugin() ? row({ type: "choice", set: "nativeLive", label: "TV ao vivo no player do Android", desc: "Menos travamentos" }) : "",
         row({ type: "choice", set: "buffer", label: "Tamanho do buffer" }),
         row({ type: "choice", set: "aspect", label: "Proporção da imagem" })
@@ -11298,6 +11339,12 @@ html[data-layout="mob"] .hero-btns .btn-ghost .ic { margin: 0; }
     if (!Store.s.npDef1) {
       Store.s.npDef1 = true;
       if (Store.s.nativePlayer === "all") Store.s.nativePlayer = "mkv";
+      LS.set("settings", Store.s);
+    }
+    if (!Store.s.npDef2) {
+      Store.s.npDef2 = true;
+      if (Store.s.nativePlayer === "mkv") Store.s.nativePlayer = "all";
+      Store.s.nativeEngine = "vlc";
       LS.set("settings", Store.s);
     }
     applyTheme();
