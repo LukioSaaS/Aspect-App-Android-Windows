@@ -259,7 +259,7 @@ public class AspectCastPlugin extends Plugin {
         final String title = call.getString("title", "");
         final String type = call.getString("contentType", "video/mp4");
         final boolean live = Boolean.TRUE.equals(call.getBoolean("live", false));
-        final long pos = call.getLong("position", 0L);
+        final long pos = call.getData().optLong("position", 0L);
         ui(new Runnable() {
             @Override
             public void run() {
@@ -325,7 +325,7 @@ public class AspectCastPlugin extends Plugin {
 
     @PluginMethod
     public void seek(final PluginCall call) {
-        final long pos = call.getLong("position", 0L);
+        final long pos = call.getData().optLong("position", 0L);
         ui(new Runnable() {
             @Override
             public void run() {
@@ -367,7 +367,7 @@ public class AspectCastPlugin extends Plugin {
     public void openVlc(final PluginCall call) {
         final String url = call.getString("url");
         final String title = call.getString("title", "");
-        final long pos = call.getLong("position", 0L);
+        final long pos = call.getData().optLong("position", 0L);
         ui(new Runnable() {
             @Override
             public void run() {

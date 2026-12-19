@@ -273,8 +273,8 @@ public class AspectPlayerPlugin extends Plugin {
     @PluginMethod
     public void open(final PluginCall call) {
         final String url = call.getString("url");
-        final long pos = call.getLong("position", 0L);
-        final float rate = call.getFloat("rate", 1f);
+        final long pos = call.getData().optLong("position", 0L);
+        final float rate = (float) call.getData().optDouble("rate", 1.0);
         final boolean live = Boolean.TRUE.equals(call.getBoolean("live", false));
         ui(new Runnable() {
             @Override
@@ -376,7 +376,7 @@ public class AspectPlayerPlugin extends Plugin {
 
     @PluginMethod
     public void seek(final PluginCall call) {
-        final long pos = call.getLong("position", 0L);
+        final long pos = call.getData().optLong("position", 0L);
         ui(new Runnable() {
             @Override
             public void run() {
@@ -388,7 +388,7 @@ public class AspectPlayerPlugin extends Plugin {
 
     @PluginMethod
     public void rate(final PluginCall call) {
-        final float r = call.getFloat("rate", 1f);
+        final float r = (float) call.getData().optDouble("rate", 1.0);
         ui(new Runnable() {
             @Override
             public void run() {
